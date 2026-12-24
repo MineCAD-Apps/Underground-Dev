@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 const source=path.resolve(process.argv[2]||'source'),dest=path.resolve(process.argv[3]||'site');
 if(source===dest||dest.startsWith(source+path.sep)||source.startsWith(dest+path.sep))throw Error('Origen y destino deben ser independientes.');
 const sha=process.env.SOURCE_SHA||'local';
 const password='MineCAD-DEMO-2026!';
+const remoteZone='Prueba-MCD';
+const remoteInput=path.join(path.dirname(fileURLToPath(import.meta.url)),remoteZone,'geometria.mcd');
+const remoteAvailable=fs.existsSync(remoteInput);
 fs.mkdirSync(dest,{recursive:true});
 const copy=(relative)=>{
  const from=path.join(source,relative),to=path.join(dest,relative);
@@ -28,10 +31,10 @@ const patch=(file,pairs)=>{
  for(const [before,after] of pairs){if(!s.includes(before))throw Error('Parche DEV no encontrado: '+file+' '+before);s=s.replaceAll(before,after);}
  fs.writeFileSync(target,s);
 };
-patch('minecad-vault.js',[["DB='MineCAD.DeviceVault.v1'","DB=typeof location!=='undefined'&&new URLSearchParams(location.search).get('local')==='1'?'MineCAD.Dev.Local.DeviceVault.v1':'MineCAD.Dev.DeviceVault.v1'"]]);
+patch('minecad-vault.js',[["DB='MineCAD.DeviceVault.v1'","DB=typeof location!=='undefined'&&new URLSearchParams(location.search).get('local')==='1'?'MineCAD.Dev.Local.DeviceVault.v1':typeof location!=='undefined'&&new URLSearchParams(location.search).get('zone')==='Prueba-MCD'?'MineCAD.Dev.Remote.DeviceVault.v1':'MineCAD.Dev.DeviceVault.v1'"]]);
 patch('minecad-auth.js',[
- ["const LOCK = 'minecad-mcd-locked-v1';","const localMode=typeof location!=='undefined'&&new URLSearchParams(location.search).get('local')==='1';\nconst LOCK=localMode?'minecad-dev-local-locked-v1':'minecad-dev-mcd-locked-v1';"],
- ["new BroadcastChannel('minecad-mcd-v1')","new BroadcastChannel(localMode?'minecad-dev-local-v1':'minecad-dev-mcd-v1')"],
+ ["const LOCK = 'minecad-mcd-locked-v1';","const localMode=typeof location!=='undefined'&&new URLSearchParams(location.search).get('local')==='1';\nconst remoteMode=typeof location!=='undefined'&&new URLSearchParams(location.search).get('zone')==='Prueba-MCD';\nconst LOCK=localMode?'minecad-dev-local-locked-v1':remoteMode?'minecad-dev-remote-locked-v1':'minecad-dev-mcd-locked-v1';"],
+ ["new BroadcastChannel('minecad-mcd-v1')","new BroadcastChannel(localMode?'minecad-dev-local-v1':remoteMode?'minecad-dev-remote-v1':'minecad-dev-mcd-v1')"],
  ["f.elements.remember.checked=remembered;","f.elements.remember.checked=!localMode&&remembered;f.elements.remember.disabled=localMode;"],
  ["Solo en equipos de confianza. Si no marcas esta opción, la clave se conserva únicamente en esta página.","En modo local DEV la contraseña se conserva únicamente en esta página; no queda guardada en el dispositivo. En la demostración ficticia puedes probar el recuerdo de dispositivo."],
  ["if(locked)return;","if(locked||localMode)return;"]
@@ -55,7 +58,7 @@ export async function fetchMeshDocument(url){`],
     data=await r.arrayBuffer();
   }`]
 ]);
-patch('sw.js',[['visor-mina-','underground-dev-']]);
+patch('sw.js',[['visor-mina-','underground-dev-'],['v81-mcd','v81-mcd-remote3']]);
 patch('viewer-update.js',[['visor-mina-','underground-dev-']]);
 patch('bl-zone-editor.js',[['minecad-bl-zones-v1','minecad-dev-bl-zones-v1']]);
 patch('dashboard-camera.js',[['minecad-dashboard-views-v1','minecad-dev-dashboard-views-v1']]);
@@ -101,6 +104,12 @@ patch('index.html',[
       return;
     }
 
+    if(params.get('zone')==='Prueba-MCD'){
+      document.getElementById('dev-info').textContent='DEV · MCD remoto';
+      document.getElementById('dev-info').onclick=()=>alert('Archivo cifrado alojado en GitHub Pages. Usa la contraseña propia del archivo, no la de la demo.');
+      document.getElementById('dev-demo-return').hidden=false;
+      if(!${remoteAvailable}){showError('No se ha publicado Prueba-MCD/geometria.mcd. Sube el MCD cifrado y espera la publicación.');return;}
+    }
     let zoneNames = [];`],
  ['    weeklyPlan?.setZone(zone, origin);\n    annualProjects?.setZone(zone,origin);\n    if (origin) utilityLayers.setZone(zone, origin);\n    if(!dashboardBridge?.embedded)surfaceLayers.setZone(zone, origin);',`    if(!zone.local){
       weeklyPlan?.setZone(zone, origin);
@@ -108,9 +117,9 @@ patch('index.html',[
       if (origin) utilityLayers.setZone(zone, origin);
       if(!dashboardBridge?.embedded)surfaceLayers.setZone(zone, origin);
     }`],
- ['    if (!zoneNames.length) {','    zoneNames=zoneNames.filter(name=>["Demo-MCD","Demo-Mixto"].includes(name));\n    if (!zoneNames.length) {'],
- ['<title>Visor Mina 3D</title>','<title>MineCAD Underground DEV · '+sha.slice(0,8)+' · Local 2</title>'],
- ['Underground · Visor Mina 3D','Underground DEV · '+sha.slice(0,8)+' · Local 2'],
+ ['    if (!zoneNames.length) {','    zoneNames=params.get("zone")==="Prueba-MCD" ? ["Prueba-MCD"] : zoneNames.filter(name=>["Demo-MCD","Demo-Mixto"].includes(name));\n    if (!zoneNames.length) {'],
+ ['<title>Visor Mina 3D</title>','<title>MineCAD Underground DEV · '+sha.slice(0,8)+' · Local/Remoto 3</title>'],
+ ['Underground · Visor Mina 3D','Underground DEV · '+sha.slice(0,8)+' · Local/Remoto 3'],
  ['https://minecad-apps.github.io/reporte-operativo-mina/','./'],
  ['href="icon-192.png"','href="logo-minecad.png"'],
  ['<div id="zone-label">—</div>','<div id="zone-label">—</div><button id="dev-info" type="button" style="color:#ffda80;background:#563b0d;border:1px solid #f9c15e;border-radius:5px;padding:4px 8px;white-space:nowrap" title="Entorno de pruebas">DEV · Clave demo</button><button id="dev-local-open" type="button" style="padding:4px 8px;border:1px solid #607f94;border-radius:5px;white-space:nowrap;background:#16364b;color:white">Abrir MCD local</button><input id="dev-local-file" type="file" accept=".mcd" hidden><a id="dev-demo-return" href="./" hidden>Demo</a>'],
@@ -122,7 +131,7 @@ index=index.replace(/alert\("ENTORNO DEV[^"]*"\)/,match=>match.replaceAll('\n','
 fs.writeFileSync(path.join(dest,'index.html'),index);
 fs.appendFileSync(path.join(dest,'minecad-auth.css'),'\n#btn-mcd-credentials{width:auto!important;min-width:70px;max-width:145px!important;flex-shrink:0;padding:4px 6px!important} #dev-local-open,#dev-info{flex-shrink:0} @media(max-width:650px){#topbar{overflow-x:auto}#dev-local-open,#dev-info{font-size:11px}#btn-mcd-credentials{min-width:45px;max-width:82px!important}}\n');
 const webManifest=JSON.parse(fs.readFileSync(path.join(dest,'manifest.json'),'utf8'));
-Object.assign(webManifest,{name:'MineCAD Underground DEV',short_name:'MineCAD DEV',description:'Entorno de pruebas con geometría sintética',icons:[{src:'logo-minecad.png',sizes:'any',type:'image/png'}]});
+Object.assign(webManifest,{name:'MineCAD Underground DEV',short_name:'MineCAD DEV',description:'Entorno de pruebas con geometría sintética o archivos MCD cifrados autorizados',icons:[{src:'logo-minecad.png',sizes:'any',type:'image/png'}]});
 fs.writeFileSync(path.join(dest,'manifest.json'),JSON.stringify(webManifest,null,2));
 const write=(relative,data)=>{
  const target=path.join(dest,relative);fs.mkdirSync(path.dirname(target),{recursive:true});
@@ -131,7 +140,7 @@ const write=(relative,data)=>{
 const json=(relative,value)=>write(relative,JSON.stringify(value,null,2));
 json('zones.json',{zones:['Demo-MCD','Demo-Mixto']});
 json('dashboard-views.json',{version:1,mines:{}});
-json('version.json',{environment:'DEV',source:'MineCAD-Apps/Underground',branch:'minecad-mcd-integration',commit:sha,synthetic:true,localFileMode:true,previewRevision:2});
+json('version.json',{environment:'DEV',source:'MineCAD-Apps/Underground',branch:'minecad-mcd-integration',commit:sha,synthetic:!remoteAvailable,localFileMode:true,previewRevision:3,remoteFileMode:true,remoteAvailable});
 // All numerical coordinates below are deliberately arbitrary, not mine survey data.
 const {MineCADCore:C,MineCADBinary:B}=await import(pathToFileURL(path.join(dest,'minecad-core.js')).href);
 const enc=new TextEncoder();
@@ -155,6 +164,17 @@ for(const zone of ['Demo-MCD','Demo-Mixto']){
   // A trivial single triangle in old ASCII STL format for backward compatibility.
   write(zone+'/legacy.stl','solid legacy\n facet normal 0 0 1\n  outer loop\n   vertex 1000 2000 88\n   vertex 1010 2000 88\n   vertex 1000 2010 88\n  endloop\n endfacet\nendsolid legacy\n');
  }
+}
+// An explicitly uploaded remote test file is copied only from DEV, never
+// from the production checkout. Validate the envelope without decrypting.
+if(remoteAvailable){
+ const stat=fs.lstatSync(remoteInput);
+ if(!stat.isFile()||stat.size>512*1024*1024+80)throw Error('Archivo remoto MCD no válido.');
+ const bytes=fs.readFileSync(remoteInput);
+ const info=C.inspect(bytes);
+ if(info.kind!==C.KIND.mesh)throw Error('geometria.mcd debe contener mallas MCDB cifradas.');
+ write(remoteZone+'/geometria.mcd',bytes);
+ json(remoteZone+'/models.json',{models:['geometria.mcd'],planMensual:[]});
 }
 // Verify every service worker asset exists, except the root URL.
 const sw=fs.readFileSync(path.join(dest,'sw.js'),'utf8').split('const PRECACHE = [')[1].split('];')[0];
