@@ -6,7 +6,10 @@ if(source===dest||dest.startsWith(source+path.sep)||source.startsWith(dest+path.
 const sha=process.env.SOURCE_SHA||'local';
 const password='MineCAD-DEMO-2026!';
 const remoteZone='Prueba-MCD';
-const remoteInput=path.join(path.dirname(fileURLToPath(import.meta.url)),remoteZone,'geometria.mcd');
+const remoteDirectory=path.join(path.dirname(fileURLToPath(import.meta.url)),remoteZone);
+const remoteFiles=fs.existsSync(remoteDirectory)?fs.readdirSync(remoteDirectory,{withFileTypes:true}).filter(entry=>entry.isFile()&&/\.mcd$/i.test(entry.name)).map(entry=>entry.name):[];
+if(!remoteFiles.includes('geometria.mcd')&&remoteFiles.length>1)throw Error('Hay varios MCD en Prueba-MCD. Identifica el archivo activo con el nombre geometria.mcd.');
+const remoteInput=path.join(remoteDirectory,remoteFiles.includes('geometria.mcd')?'geometria.mcd':remoteFiles[0]||'geometria.mcd');
 const remoteAvailable=fs.existsSync(remoteInput);
 fs.mkdirSync(dest,{recursive:true});
 const copy=(relative)=>{
@@ -58,7 +61,7 @@ export async function fetchMeshDocument(url){`],
     data=await r.arrayBuffer();
   }`]
 ]);
-patch('sw.js',[['visor-mina-','underground-dev-'],['v81-mcd','v81-mcd-remote3']]);
+patch('sw.js',[['visor-mina-','underground-dev-'],['v81-mcd','v81-mcd-remote4']]);
 patch('viewer-update.js',[['visor-mina-','underground-dev-']]);
 patch('bl-zone-editor.js',[['minecad-bl-zones-v1','minecad-dev-bl-zones-v1']]);
 patch('dashboard-camera.js',[['minecad-dashboard-views-v1','minecad-dev-dashboard-views-v1']]);
@@ -118,8 +121,8 @@ patch('index.html',[
       if(!dashboardBridge?.embedded)surfaceLayers.setZone(zone, origin);
     }`],
  ['    if (!zoneNames.length) {','    zoneNames=params.get("zone")==="Prueba-MCD" ? ["Prueba-MCD"] : zoneNames.filter(name=>["Demo-MCD","Demo-Mixto"].includes(name));\n    if (!zoneNames.length) {'],
- ['<title>Visor Mina 3D</title>','<title>MineCAD Underground DEV · '+sha.slice(0,8)+' · Local/Remoto 3</title>'],
- ['Underground · Visor Mina 3D','Underground DEV · '+sha.slice(0,8)+' · Local/Remoto 3'],
+ ['<title>Visor Mina 3D</title>','<title>MineCAD Underground DEV · '+sha.slice(0,8)+' · Local/Remoto 4</title>'],
+ ['Underground · Visor Mina 3D','Underground DEV · '+sha.slice(0,8)+' · Local/Remoto 4'],
  ['https://minecad-apps.github.io/reporte-operativo-mina/','./'],
  ['href="icon-192.png"','href="logo-minecad.png"'],
  ['<div id="zone-label">—</div>','<div id="zone-label">—</div><button id="dev-info" type="button" style="color:#ffda80;background:#563b0d;border:1px solid #f9c15e;border-radius:5px;padding:4px 8px;white-space:nowrap" title="Entorno de pruebas">DEV · Clave demo</button><button id="dev-local-open" type="button" style="padding:4px 8px;border:1px solid #607f94;border-radius:5px;white-space:nowrap;background:#16364b;color:white">Abrir MCD local</button><input id="dev-local-file" type="file" accept=".mcd" hidden><a id="dev-demo-return" href="./" hidden>Demo</a>'],
@@ -140,7 +143,7 @@ const write=(relative,data)=>{
 const json=(relative,value)=>write(relative,JSON.stringify(value,null,2));
 json('zones.json',{zones:['Demo-MCD','Demo-Mixto']});
 json('dashboard-views.json',{version:1,mines:{}});
-json('version.json',{environment:'DEV',source:'MineCAD-Apps/Underground',branch:'minecad-mcd-integration',commit:sha,synthetic:!remoteAvailable,localFileMode:true,previewRevision:3,remoteFileMode:true,remoteAvailable});
+json('version.json',{environment:'DEV',source:'MineCAD-Apps/Underground',branch:'minecad-mcd-integration',commit:sha,synthetic:!remoteAvailable,localFileMode:true,previewRevision:4,remoteFileMode:true,remoteAvailable});
 // All numerical coordinates below are deliberately arbitrary, not mine survey data.
 const {MineCADCore:C,MineCADBinary:B}=await import(pathToFileURL(path.join(dest,'minecad-core.js')).href);
 const enc=new TextEncoder();
