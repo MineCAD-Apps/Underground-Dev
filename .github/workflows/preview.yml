@@ -1,0 +1,58 @@
+name: Publicar visor DEV
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: underground-dev-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Código de publicación
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Código del visor de desarrollo
+        uses: actions/checkout@v4
+        with:
+          repository: MineCAD-Apps/Underground
+          ref: minecad-mcd-integration
+          path: source
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.js
+            /*.mjs
+            /*.css
+            /index.html
+            /manifest.json
+            /package.json
+            /logo-minecad.png
+            /vendor/
+            /print/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preparar visor y geometrías ficticias
+        run: SOURCE_SHA="$(git -C source rev-parse HEAD)" node build-preview.mjs source site
+      - name: Guardar vista de pruebas
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar
+        uses: actions/deploy-pages@v4
+        id: deployment
