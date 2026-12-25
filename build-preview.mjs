@@ -12,6 +12,14 @@ if(!remoteFiles.includes('geometria.mcd')&&remoteFiles.length>1)throw Error('Hay
 const remoteInput=path.join(remoteDirectory,remoteFiles.includes('geometria.mcd')?'geometria.mcd':remoteFiles[0]||'geometria.mcd');
 const remoteAvailable=fs.existsSync(remoteInput);
 fs.mkdirSync(dest,{recursive:true});
+// Owner-side data publisher. Contains code only; operational data is fetched
+// from the existing source in the owner's browser after MCD unlock.
+const publisherDir=path.join(path.dirname(fileURLToPath(import.meta.url)),'Datos-MCD');
+if(fs.existsSync(publisherDir)){
+ const files=['publicador-mcd.html','publicador-mcd.mjs','minecad-core.js','minecad-auth.js','minecad-vault.js','minecad-auth.css','dashboard-snapshot-package.mjs','dashboard-snapshot-runtime.mjs','dashboard-snapshot-engine.mjs','dashboard-data.mjs'];
+ fs.mkdirSync(path.join(dest,'Datos-MCD'),{recursive:true});
+ for(const file of files)fs.copyFileSync(path.join(publisherDir,file),path.join(dest,'Datos-MCD',file));
+}
 const copy=(relative)=>{
  const from=path.join(source,relative),to=path.join(dest,relative);
  if(!fs.statSync(from).isFile())throw Error('No es archivo: '+relative);
